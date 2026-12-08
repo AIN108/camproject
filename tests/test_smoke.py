@@ -170,6 +170,19 @@ def test_twocam_raspberry_releases_cameras_on_start_failure(monkeypatch, fail_at
     assert sorted(log) == expected
 
 
+@pytest.mark.parametrize("size_args", [["--monitor-width", "0"], ["--monitor-height", "-1"]])
+def test_twocam_raspberry_rejects_bad_dual_output_size_before_opening_devices(monkeypatch, size_args):
+    # 잘못된 --dual-output 크기는 카메라·영상을 열기 전에 거부한다 (열고 나서 실패하면 장치가 해제되지 않음)
+    module = load_raspberry("twocam_raspberry", monkeypatch)
+    opened = []
+    monkeypatch.setattr(module, "open_camera", lambda *a: opened.append(("camera", a)) or FakeDevice("camera", []))
+    monkeypatch.setattr(module, "open_video", lambda path: opened.append(("video", path)) or FakeDevice("video", []))
+    monkeypatch.setattr(sys, "argv", ["twocam_raspberry.py", "--dual-output", *size_args])
+    with pytest.raises(ValueError, match="monitor-width와 monitor-height"):
+        module.main()
+    assert opened == []
+
+
 def test_picamera_closes_device_when_configure_fails(monkeypatch):
     import types
 
